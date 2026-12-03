@@ -8,7 +8,12 @@ export const sample: Exercise = {
       id: 'tank', title: '水箱刻度', prompt: '水箱的 3/4 对应 18 升，满箱是多少升？',
       prerequisites: [],
       outcomes: [
-        { id: 'capacity', label: '已求出满箱', aliases: ['24', '24 升', '24升'], points: 4, feedback: '18 ÷ 3/4 = 24 升。', next: 'schedule' },
+        {
+          id: 'capacity', label: '已求出满箱', aliases: ['24', '24 升', '24升'], points: 4,
+          feedback: '18 ÷ 3/4 = 24 升。', next: 'schedule',
+          // Within the same correct category, a low running total first revisits the one-part question.
+          scoreRoutes: [{ id: 'capacity-remedy', minScore: 0, maxScore: 3, next: 'portion' }],
+        },
         { id: 'filled', label: '填写了当前水量', aliases: ['18', '18 升', '18升'], points: 1, feedback: '18 升是目前的水量，先算一份是多少。', next: 'portion' },
       ],
       fallback: { id: 'fallback', label: '其他答案', aliases: [], points: 0, feedback: '把满箱分成相同的四份。', next: 'portion' },

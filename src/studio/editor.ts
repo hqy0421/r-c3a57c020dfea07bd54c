@@ -1,4 +1,4 @@
-import { newOutcome, newQuestion, question, routes, type Exercise, type Outcome, type Question } from '../graph/model.ts'
+import { newOutcome, newQuestion, newScoreRoute, question, routes, scoreRoutes, type Exercise, type Outcome, type Question, type ScoreRoute } from '../graph/model.ts'
 import { checkExercise } from '../graph/validate.ts'
 import { button, el, errorText, field, input, select, status } from '../ui.ts'
 import { renderMap } from './map.ts'
@@ -61,7 +61,9 @@ function renderNode(
   entry.disabled = draft.entry === node.id
   const remove = button('删除问题', () => {
     const hasReferences = draft.nodes.some((other) => other.id !== node.id &&
-      (other.prerequisites.includes(node.id) || routes(other).some((rule) => rule.next === node.id)))
+      (other.prerequisites.includes(node.id) ||
+        routes(other).some((rule) => rule.next === node.id ||
+          scoreRoutes(rule).some((band) => band.next === node.id))))
     if (hasReferences) {
       message.textContent = '请先解除指向该题的分支及先修引用。'
       return
@@ -117,11 +119,49 @@ function renderOutcome(draft: Exercise, node: Question, rule: Outcome, refresh: 
   group.append(
     field('分数', score),
     field('反馈', input(rule.feedback, (value) => { rule.feedback = value }, true)),
-    field('下一题', select(rule.next ?? '', next, (value) => { rule.next = value || null; redrawMap() })),
+    field('下一题（未命中累计分区间时）', select(rule.next ?? '', next, (value) => { rule.next = value || null; redrawMap() })),
   )
+  group.append(renderScoreRoutes(rule, next, refresh, redrawMap))
   if (!fallback) group.append(button('移除此类别', () => {
     node.outcomes = node.outcomes.filter((item) => item.id !== rule.id)
     refresh()
   }))
   return group
+}
+
+function renderScoreRoutes(rule: Outcome, next: [string, string][], refresh: () => void, redrawMap: () => void) {
+  const group = el('fieldset', 'score-routes')
+  group.append(el('legend', '', '按累计分跳转（闭区间，端点含在内）'))
+  const bands = scoreRoutes(rule)
+  group.append(el('p', 'secondary', '提交本题后按当时累计分匹配；同一累计分不能同时落入两个区间，否则无法发布。未命中任何区间时走上方默认下一题。'))
+  for (const band of bands) group.append(renderScoreRoute(rule, band, next, refresh, redrawMap))
+  group.append(button('添加分数区间', () => {
+    rule.scoreRoutes = [...bands, newScoreRoute()]
+    refresh()
+  }))
+  return group
+}
+
+function renderScoreRoute(rule: Outcome, band: ScoreRoute, next: [string, string][], refresh: () => void, redrawMap: () => void) {
+  const row = el('div', 'score-route')
+  const numberField = (wording: string, value: number, apply: (parsed: number) => void) => {
+    const control = input(Number.isNaN(value) ? '' : String(value), (raw) => {
+      apply(raw === '' ? NaN : Number(raw))
+      redrawMap()
+    })
+    control.type = 'number'
+    control.min = '0'
+    control.max = '100'
+    return field(wording, control)
+  }
+  row.append(
+    numberField('累计分 ≥', band.minScore, (value) => { band.minScore = value }),
+    numberField('累计分 ≤', band.maxScore, (value) => { band.maxScore = value }),
+    field('进入题目', select(band.next ?? '', next, (value) => { band.next = value || null; redrawMap() })),
+    button('移除区间', () => {
+      rule.scoreRoutes = scoreRoutes(rule).filter((item) => item.id !== band.id)
+      refresh()
+    }),
+  )
+  return row
 }

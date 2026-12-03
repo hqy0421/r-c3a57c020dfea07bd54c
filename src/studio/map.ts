@@ -1,4 +1,4 @@
-import { routes, type Exercise } from '../graph/model.ts'
+import { routes, scoreRoutes, type Exercise } from '../graph/model.ts'
 import { button, el } from '../ui.ts'
 
 export function renderMap(draft: Exercise, selected: string, pick: (id: string) => void) {
@@ -26,6 +26,18 @@ export function renderMap(draft: Exercise, selected: string, pick: (id: string) 
         ? el('span', 'terminal', '结束')
         : button(names.get(next) || '未命名问题', () => pick(next), 'route-target'))
       links.append(row)
+      for (const band of scoreRoutes(rule)) {
+        const bandRow = el('li', 'route score-route-row')
+        const bandNext = band.next
+        const target = bandNext === null
+          ? el('span', 'terminal', '结束')
+          : button(names.get(bandNext) || '未命名问题', () => pick(bandNext), 'route-target')
+        bandRow.append(
+          el('span', 'secondary', '累计 ' + band.minScore + '–' + band.maxScore + ' 分'),
+          el('span', 'arrow', '→'), target,
+        )
+        links.append(bandRow)
+      }
     }
     card.append(links)
     cards.append(card)

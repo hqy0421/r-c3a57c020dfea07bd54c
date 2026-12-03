@@ -1,6 +1,13 @@
 export type NodeId = string
 export type Destination = NodeId | null
 
+export interface ScoreRoute {
+  id: string
+  minScore: number
+  maxScore: number
+  next: Destination
+}
+
 export interface Outcome {
   id: string
   label: string
@@ -8,6 +15,7 @@ export interface Outcome {
   points: number
   feedback: string
   next: Destination
+  scoreRoutes?: ScoreRoute[]
 }
 
 export interface Question {
@@ -42,8 +50,21 @@ export function routes(node: Question): Outcome[] {
   return [...node.outcomes, node.fallback]
 }
 
+export function scoreRoutes(rule: Outcome): ScoreRoute[] {
+  return rule.scoreRoutes ?? []
+}
+
+// Every question that a rule can send a learner to, by default next or a score band.
+export function destinationsOf(rule: Outcome): Destination[] {
+  return [rule.next, ...scoreRoutes(rule).map((band) => band.next)]
+}
+
+export function newScoreRoute(): ScoreRoute {
+  return { id: crypto.randomUUID(), minScore: 0, maxScore: 0, next: null }
+}
+
 export function newOutcome(): Outcome {
-  return { id: crypto.randomUUID(), label: '新答案类别', aliases: [], points: 0, feedback: '', next: null }
+  return { id: crypto.randomUUID(), label: '新答案类别', aliases: [], points: 0, feedback: '', next: null, scoreRoutes: [] }
 }
 
 export function newQuestion(): Question {

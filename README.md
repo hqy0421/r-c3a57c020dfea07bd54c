@@ -28,6 +28,7 @@ Open the local URL printed by Vite. After the initial dependency install, the ap
 
 - A question can match one named category after Unicode NFKC normalization, lowercasing and whitespace normalization. Unmatched text uses the fallback rule.
 - Every path to a question must have answered all its prerequisites. A visited question cannot be revisited within a single attempt. A score is awarded for the matched rule, even in a remediation branch.
-- Publication saves the exact current draft and assigns a new edition. By default, learners start from the latest edition. A teacher can also explicitly open a previous edition.
+- Besides a rule's default next question, a category can hold cumulative-score bands. After grading, the band whose inclusive `[min, max]` interval contains the running total decides the next question; totals outside every band follow the default next. Bands that share any score (including a touching endpoint) point that score at two destinations and block publication with the conflicting score named. A total at an endpoint enters that endpoint's question, and each stored step keeps its running total and destination for replay.
+- Publication saves the exact current draft and assigns a new edition. By default, learners start from the latest edition. A teacher can also explicitly open a previous edition. Attempts keep their original edition, so republished thresholds never reroute an attempt that had already passed the branching question.
 - Formal attempts store an edition ID and accepted steps. A competing tab cannot overwrite a step already saved. A historical replay reads the original edition and the accepted grades.
 

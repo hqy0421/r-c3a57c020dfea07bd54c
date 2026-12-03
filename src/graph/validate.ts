@@ -1,5 +1,7 @@
 import { normalizeAnswer } from '../grading/grade.ts'
-import { routes, type Exercise, type NodeId, type Question } from './model.ts'
+import { destinationsOf, routes, scoreRoutes, type Exercise, type NodeId, type Outcome, type Question, type ScoreRoute } from './model.ts'
+
+const integerScore = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100
 
 export function checkExercise(exercise: Exercise): string[] {
   const issues = new Set<string>()
@@ -32,6 +34,7 @@ export function checkExercise(exercise: Exercise): string[] {
         if (aliases.has(alias) && aliases.get(alias) !== rule.id) issues.add(name + '的答案“' + alias + '”命中多个类别。')
         aliases.set(alias, rule.id)
       }
+      checkScoreRoutes(node, rule, issues, nodes)
     }
   }
 
@@ -50,7 +53,9 @@ export function checkExercise(exercise: Exercise): string[] {
     visited.add(id)
     active.add(id)
     for (const rule of routes(node)) {
-      if (rule.next !== null) visit(rule.next)
+      for (const target of destinationsOf(rule)) {
+        if (target !== null) visit(target)
+      }
     }
     active.delete(id)
     order.push(node)
@@ -74,12 +79,47 @@ export function checkExercise(exercise: Exercise): string[] {
       }
       const after = new Set([...seen, node.id])
       for (const rule of routes(node)) {
-        if (rule.next === null || !nodes.has(rule.next)) continue
-        const previous = guaranteedBefore.get(rule.next)
-        guaranteedBefore.set(rule.next, previous
-          ? new Set([...previous].filter((id) => after.has(id))) : new Set(after))
+        for (const target of destinationsOf(rule)) {
+          if (target === null || !nodes.has(target)) continue
+          const previous = guaranteedBefore.get(target)
+          guaranteedBefore.set(target, previous
+            ? new Set([...previous].filter((id) => after.has(id))) : new Set(after))
+        }
       }
     }
   }
   return [...issues]
+}
+
+function checkScoreRoutes(
+  node: Question, rule: Outcome, issues: Set<string>, nodes: Map<NodeId, Question>,
+) {
+  const name = (node.title || node.id) + '的“' + rule.label + '”'
+  const bands = scoreRoutes(rule)
+  const bandIds = new Set<string>()
+  for (const band of bands) {
+    if (bandIds.has(band.id)) issues.add(name + '有重复的分数区间 ID。')
+    bandIds.add(band.id)
+    if (!integerScore(band.minScore) || !integerScore(band.maxScore)) {
+      issues.add(name + '的分数区间端点须为 0 至 100 的整数。')
+    } else if (band.minScore > band.maxScore) {
+      issues.add(name + '的分数区间起点不能高于终点。')
+    }
+    if (band.next !== null && !nodes.has(band.next)) issues.add(name + '的分数区间目标不存在。')
+  }
+  // Bands are closed intervals: a total shared by two bands would have two destinations,
+  // so touching endpoints (e.g. [0,3] and [3,5]) are reported as a conflict at 3.
+  const valid = bands.filter((band) => integerScore(band.minScore) && integerScore(band.maxScore) && band.minScore <= band.maxScore)
+  for (let i = 0; i < valid.length; i += 1) {
+    for (let j = i + 1; j < valid.length; j += 1) {
+      const conflict = overlapAt(valid[i], valid[j])
+      if (conflict !== null) issues.add(name + '的分数区间在 ' + conflict + ' 分指向两个去处。')
+    }
+  }
+}
+
+function overlapAt(a: ScoreRoute, b: ScoreRoute): number | null {
+  const low = Math.max(a.minScore, b.minScore)
+  const high = Math.min(a.maxScore, b.maxScore)
+  return low <= high ? low : null
 }

@@ -83,6 +83,7 @@ function renderReplay(attempt: Attempt, release: Release) {
     row.append(el('h4', '', step.question.title), el('p', 'prompt', step.question.prompt),
       el('p', '', '作答 · ' + step.answer), renderGrade(step),
       el('p', 'secondary', '答题时间 · ' + formatTime(step.answeredAt)),
+      el('p', 'secondary', '当时累计 · ' + step.total + ' 分'),
       el('p', 'secondary', step.destination ? '进入 · ' + step.destination : '结束练习'))
     timeline.append(row)
   }

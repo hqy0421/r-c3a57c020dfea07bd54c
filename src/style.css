@@ -67,6 +67,13 @@ fieldset { min-width: 0; margin: 0; border: 1px solid var(--border); border-radi
 legend { font-weight: 650; }
 .rule { display: grid; gap: .65rem; }
 .rule button, .session > button { justify-self: start; }
+.score-routes { display: grid; gap: .55rem; padding: .65rem; }
+.score-routes > p { font-size: .92em; }
+.score-route { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: .5rem; align-items: end; }
+.score-route-row { padding-inline-start: 1.1rem; }
+@media (max-width: 720px) {
+  .score-route { grid-template-columns: 1fr 1fr; }
+}
 .checkbox { display: flex; align-items: center; gap: .4rem; padding: .24rem 0; }
 .checkbox input { width: auto; }
 .status { color: #913d1b; }

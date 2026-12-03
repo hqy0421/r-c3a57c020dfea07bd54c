@@ -1,10 +1,11 @@
 import { question, type Exercise, type Release } from '../graph/model.ts'
-import { gradeAnswer, type Grade } from '../grading/grade.ts'
+import { resolveScoreNext, selectOutcome, type Grade } from '../grading/grade.ts'
 
 export interface Step extends Grade {
   nodeId: string
   answer: string
   answeredAt: string
+  total: number
 }
 
 export interface Attempt {
@@ -26,7 +27,13 @@ export function answer(attempt: Attempt, exercise: Exercise, value: string, now 
   if (attempt.finishedAt !== null || attempt.currentNodeId === null) throw new Error('练习已完成。')
   if (!value.trim()) throw new Error('请输入答案。')
   const current = question(exercise, attempt.currentNodeId)
-  const step = { ...gradeAnswer(current, value), nodeId: current.id, answer: value, answeredAt: now }
+  const match = selectOutcome(current, value)
+  const cumulative = total(attempt) + match.points
+  const destination = resolveScoreNext(match, cumulative)
+  const step: Step = {
+    outcomeId: match.id, label: match.label, points: match.points, feedback: match.feedback,
+    next: destination, nodeId: current.id, answer: value, answeredAt: now, total: cumulative,
+  }
   const steps = [...attempt.steps, step]
   if (step.next !== null) {
     const next = question(exercise, step.next)
@@ -46,9 +53,15 @@ export function total(attempt: Attempt): number {
 
 export function replay(attempt: Attempt, release: Release) {
   if (attempt.releaseId !== release.id) throw new Error('无法用其他版本回放这次尝试。')
-  return attempt.steps.map((step) => ({
-    ...step,
-    question: question(release.exercise, step.nodeId),
-    destination: step.next === null ? null : question(release.exercise, step.next).title,
-  }))
+  let running = 0
+  return attempt.steps.map((step) => {
+    running += step.points
+    return {
+      ...step,
+      // Steps written before score routing existed carry no total; reconstruct it from the snapshot.
+      total: typeof step.total === 'number' ? step.total : running,
+      question: question(release.exercise, step.nodeId),
+      destination: step.next === null ? null : question(release.exercise, step.next).title,
+    }
+  })
 }
